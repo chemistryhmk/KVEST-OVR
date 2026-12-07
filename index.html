@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Квест: Операція Редокс — Окисно-відновні реакції (11 клас)</title>
+  <style>
+    /* =========================================================================
+       НАЛАШТУВАННЯ КОЛЬОРІВ ТА СТИЛІВ (ЛЕГКО РЕДАГУВАТИ ВЧИТЕЛЮ)
+       ========================================================================= */
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-card: #162033;
+      --bg-elevated: #26334d;
+      --accent-primary: #38bdf8;
+      --accent-secondary: #818cf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --success: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.15);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.15);
+      --warning: #f59e0b;
+      --border-color: rgba(148, 163, 184, 0.2);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(129, 140, 248, 0.08) 0%, transparent 45%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 860px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ВЕРХНЯ ПАНЕЛЬ СТАТУСУ */
+    .hud-header {
+      background: var(--bg-secondary);
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent-primary);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lives-container {
+      display: flex;
+      gap: 4px;
+    }
+
+    .life-icon {
+      font-size: 1.1rem;
+      transition: var(--transition);
+    }
+
+    .life-icon.lost {
+      opacity: 0.25;
+      filter: grayscale(1);
+      transform: scale(0.85);
+    }
+
+    .sound-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      transition: var(--transition);
+    }
+
+    .sound-btn:hover {
+      border-color: var(--accent-primary);
+      transform: scale(1.05);
+    }
+
+    /* СМУГА ПРОГРЕСУ */
+    .progress-wrapper {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-primary);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      transition: width 0.45s ease;
+    }
+
+    /* ОСНОВНА ЗОНА КОНТЕНТУ */
+    .main-stage {
+      padding: 28px 24px;
+    }
+
+    .screen {
+      display: none;
+      animation: fadeSlideIn 0.35s ease forwards;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* СТАРТОВИЙ ЕКРАН */
+    .hero-badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-primary);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #ffffff 30%, var(--accent-primary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-desc {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      margin-bottom: 22px;
+    }
+
+    .mission-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+
+    .mission-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .mission-card strong {
+      display: block;
+      color: var(--accent-primary);
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+    }
+
+    .mission-card span {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .student-input-group {
+      margin-bottom: 22px;
+    }
+
+    .student-input-group label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      max-width: 360px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-primary);
+      color: var(--text-main);
+      font-size: 1rem;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    .text-input:focus {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* КНОПКИ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 24px;
+      border-radius: var(--radius-md);
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-primary), #0284c7);
+      color: #082f49;
+      box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.45);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent-primary);
+      background: #2d3d5c;
+    }
+
+    /* ІГРОВИЙ ЕКРАН */
+    .level-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .level-tag {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--accent-secondary);
+      background: rgba(129, 140, 248, 0.14);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .points-badge {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--warning);
+    }
+
+    .story-box {
+      background: rgba(56, 189, 248, 0.06);
+      border-left: 3px solid var(--accent-primary);
+      padding: 10px 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .question-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: var(--text-main);
+    }
+
+    .formula-display {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.4px;
+      margin-bottom: 20px;
+      color: #e0f2fe;
+      overflow-x: auto;
+    }
+
+    .formula-display sub {
+      font-size: 0.78em;
+    }
+
+    /* ТИП 1: ВИБІР З ВАРІАНТІВ (SINGLE CHOICE) */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .option-btn {
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--text-main);
+      font-size: 1.02rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--accent-primary);
+      background: var(--bg-elevated);
+    }
+
+    .option-btn.selected {
+      border-color: var(--accent-primary);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .option-btn.correct {
+      border-color: var(--success);
+      background: var(--success-bg);
+    }
+
+    .option-btn.wrong {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+    }
+
+    .option-letter {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--accent-primary);
+      flex-shrink: 0;
+    }
+
+    /* ТИП 2: КЛАСИФІКАЦІЯ / РОЗПОДІЛ НА КОШИКИ */
+    .buckets-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .buckets-wrapper {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .bucket-box {
+      background: var(--bg-secondary);
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      min-height: 150px;
+      transition: var(--transition);
+    }
+
+    .bucket-box.active-target {
+      border-color: var(--accent-primary);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .bucket-header {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--accent-primary);
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chip-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px;
+      background: var(--bg-primary);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      margin-bottom: 16px;
+      min-height: 62px;
+    }
+
+    .chem-chip {
+      background: var(--bg-elevated);
+      border: 1px solid var(--accent-primary);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.98rem;
+      cursor: pointer;
+      user-select: none;
+      transition: var(--transition);
+    }
+
+    .chem-chip:hover {
+      transform: translateY(-2px);
+      background: #314263;
+    }
+
+    .chem-chip.selected-chip {
+      background: var(--accent-primary);
+      color: #082f49;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .bucket-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ТИП 3: ВСТАНОВЛЕННЯ ВІДПОВІДНОСТІ */
+    .matching-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .match-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-secondary);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+
+    @media (max-width: 600px) {
+      .match-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .match-left {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .match-select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-primary);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .match-select:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    /* ТИП 4: ЕЛЕКТРОННИЙ БАЛАНС (ЧИСЛОВИЙ ВВІД) */
+    .balance-panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .half-reaction-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .half-reaction-row:last-child {
+      border-bottom: none;
+    }
+
+    .num-input {
+      width: 64px;
+      padding: 8px;
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--accent-primary);
+      background: var(--bg-primary);
+      color: var(--text-main);
+    }
+
+    /* ТИП 5: ДОБІР КОЕФІЦІЄНТІВ У РІВНЯННІ */
+    .equation-builder {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 20px 14px;
+      margin-bottom: 18px;
+      font-size: 1.18rem;
+      font-weight: 700;
+    }
+
+    .coeff-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-secondary);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .coeff-input {
+      width: 46px;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border-radius: 6px;
+      border: 1px solid var(--accent-primary);
+      background: var(--bg-primary);
+      color: var(--accent-primary);
+    }
+
+    /* ПОВІДОМЛЕННЯ ЗВОРОТНОГО ЗВ'ЯЗКУ */
+    .feedback-box {
+      display: none;
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      margin-top: 16px;
+      margin-bottom: 18px;
+      border: 1px solid transparent;
+      animation: fadeSlideIn 0.25s ease;
+    }
+
+    .feedback-box.show {
+      display: block;
+    }
+
+    .feedback-box.success {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: #ecfdf5;
+    }
+
+    .feedback-box.error {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      color: #fff1f2;
+    }
+
+    .feedback-title {
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .feedback-text {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    /* ФІНАЛЬНИЙ ЕКРАН */
+    .result-card {
+      text-align: center;
+    }
+
+    .trophy-badge {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(129, 140, 248, 0.25));
+      border: 2px solid var(--accent-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.6rem;
+      box-shadow: 0 0 30px var(--accent-glow);
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .rank-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent-primary);
+      margin-bottom: 6px;
+    }
+
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 22px 0;
+    }
+
+    .summary-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px 12px;
+    }
+
+    .summary-val {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .summary-lbl {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .summary-feedback {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 24px;
+      font-size: 1rem;
+      color: var(--text-main);
+    }
+
+    .shake {
+      animation: shakeAnim 0.4s ease;
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    /* ===== ТЕМА: ХІМІЧНИЙ ІНСТИТУТ ===== */
+    :root{--bg-primary:#061419;--bg-secondary:#0d2229;--bg-card:#0a1b21;--bg-elevated:#16323b;--accent-primary:#22d3ee;--accent-secondary:#a3e635;--accent-glow:rgba(34,211,238,.25);--text-muted:#8fb0b8;--border-color:rgba(120,200,215,.2);--hazard:#fbbf24;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace}
+    body{background-image:linear-gradient(rgba(34,211,238,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.045) 1px,transparent 1px),radial-gradient(circle at 15% 10%,rgba(34,211,238,.12),transparent 45%);background-size:32px 32px,32px 32px,auto}
+    .app-container{border-color:rgba(34,211,238,.35);box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 4px rgba(34,211,238,.05)}
+    .app-container::before{content:"";display:block;height:8px;background:repeating-linear-gradient(-45deg,var(--hazard) 0 12px,#10161a 12px 24px)}
+    .hud-brand,.stat-pill,.level-tag,.points-badge,.hero-badge,.key-label,.bubble-name{font-family:var(--mono)}
+    .hud-brand{letter-spacing:.5px;text-transform:uppercase;font-size:.9rem}
+    .hero-title{font-family:var(--mono);letter-spacing:-.5px;background:none;-webkit-text-fill-color:initial;color:#e6fbff;text-shadow:0 0 18px rgba(34,211,238,.35)}
+    .btn-primary{background:linear-gradient(135deg,#22d3ee,#0891b2);color:#042f3a}
+    .formula-display{font-family:var(--mono);background:repeating-linear-gradient(0deg,rgba(34,211,238,.05) 0 2px,transparent 2px 4px),var(--bg-primary)}
+    #startScreen{position:relative}
+    .element-tile{position:absolute;top:0;right:0;width:78px;border:2px solid var(--accent-primary);border-radius:8px;padding:4px 8px;text-align:center;font-family:var(--mono);background:var(--bg-secondary);box-shadow:0 0 16px var(--accent-glow)}
+    .element-tile small{display:block;text-align:left;font-size:.7rem;color:var(--text-muted)}
+    .element-tile b{display:block;font-size:1.7rem;line-height:1.1;color:var(--accent-primary)}
+    .element-tile span{font-size:.62rem;color:var(--text-muted);text-transform:uppercase}
+    .keybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;background:#050f13;border-bottom:1px solid var(--border-color)}
+    .key-label{font-size:.72rem;letter-spacing:1px;color:var(--text-muted);margin-right:4px}
+    .key-slot{width:30px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:800;font-size:1.1rem;border:1px solid var(--border-color);border-radius:6px;color:var(--text-muted);background:var(--bg-secondary)}
+    .key-slot.ok{color:#a3e635;border-color:#a3e635;box-shadow:0 0 10px rgba(163,230,53,.35)}
+    .key-slot.bad{color:#f43f5e;border-color:#f43f5e;background:var(--danger-bg)}
+    .dialog,.intro-wrap{display:flex;gap:14px;align-items:flex-start;margin-bottom:16px}
+    .bubble{position:relative;flex:1;background:var(--bg-secondary);border:1px solid rgba(34,211,238,.35);border-radius:4px 16px 16px 16px;padding:10px 14px;min-height:76px}
+    .bubble.big{min-height:130px;padding:16px 18px;font-size:1.08rem}
+    .bubble-name{font-size:.72rem;letter-spacing:.8px;text-transform:uppercase;color:var(--accent-primary);margin-bottom:4px}
+    .bubble-text{color:#d7eef3;font-size:.98rem}
+    .elya-slot{width:92px;height:92px;flex-shrink:0}
+    .elya-slot.lg{width:170px;height:170px}.elya-slot.sm{width:70px;height:70px;margin:0 auto 6px}
+    .elya-slot svg{width:100%;height:100%;animation:float 3.5s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(34,211,238,.35))}
+    .elya .head,.elya .coat{fill:#e8f7fa;stroke:#22d3ee;stroke-width:3}.elya .ear{fill:#22d3ee}
+    .elya .visor{fill:#06222a}.elya .eye{fill:#22d3ee;animation:blink 4.5s infinite;transform-box:fill-box;transform-origin:center}
+    .elya .mouth{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;transform-box:fill-box;transform-origin:center}
+    .elya .m-bad{display:none}.elya.mood-worry .m-ok{display:none}.elya.mood-worry .m-bad{display:inline}
+    .elya.mood-worry .eye,.elya.mood-worry .mouth{fill:#fbbf24;stroke:#fbbf24}.elya.mood-worry .mouth{fill:none}
+    .elya.mood-happy .eye{fill:#a3e635}.elya.mood-happy .mouth{stroke:#a3e635}
+    .elya .ant-dot{fill:#a3e635;animation:pulse 1.6s infinite}.elya.mood-worry .ant-dot{fill:#f43f5e}
+    .elya.mood-talk .mouth{animation:talk .22s infinite alternate}
+    .elya .tag{fill:#22d3ee}.elya text{font:700 9px var(--mono);fill:#042f3a}
+    @keyframes float{50%{transform:translateY(-4px)}}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+    @keyframes pulse{50%{opacity:.35}}@keyframes talk{to{transform:scaleY(.45)}}
+    .intro-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .dots{display:flex;gap:6px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--bg-elevated)}.dots i.on{background:var(--accent-primary);box-shadow:0 0 8px var(--accent-glow)}
+    .app-container.alarm{animation:alarm .9s}
+    @keyframes alarm{0%,40%,80%{box-shadow:0 0 0 3px #f43f5e,0 0 50px rgba(244,63,94,.65)}20%,60%,100%{box-shadow:0 20px 60px rgba(0,0,0,.55)}}
+    .diary-note,.lab-status{margin-top:10px;padding:8px 12px;border-radius:8px;font-size:.9rem}
+    .diary-note{background:rgba(163,230,53,.1);border:1px dashed #a3e635;color:#d9f99d}
+    .lab-status{background:rgba(251,191,36,.1);border:1px dashed var(--hazard);color:#fde68a}
+    .code-line{font-family:var(--mono);font-size:1.3rem;letter-spacing:4px;color:#a3e635;margin:10px 0}
+    .notes-list{text-align:left;background:var(--bg-secondary);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:.88rem;color:var(--text-muted)}
+    .notes-list ul{margin:6px 0 0 18px}
+    @media(max-width:600px){.elya-slot{width:64px;height:64px}.elya-slot.lg{width:110px;height:110px}.intro-wrap{flex-direction:column;align-items:center}.element-tile{position:static;margin-bottom:10px}}
+  </style>
+</head>
+<body>
+
+  <div class="app-container" id="app">
+    <!-- ВЕРХНЯ ПАНЕЛЬ -->
+    <header class="hud-header">
+      <div class="hud-brand">
+        <span>🧪</span>
+        <span id="hudTitle">Операція Редокс</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill" title="Етап квесту">
+          <span>Етап:</span>
+          <span id="hudStep">0 / 7</span>
+        </div>
+        <div class="stat-pill" title="Набрані бали">
+          <span>⚡ Бали:</span>
+          <span id="hudScore">0</span>
+        </div>
+        <div class="stat-pill" title="Заряд реактора (спроби)">
+          <span>🔋</span>
+          <div class="lives-container" id="hudLives"></div>
+        </div>
+        <button class="sound-btn" id="soundToggle" title="Увімкнути/вимкнути звук" aria-label="Звук">🔊</button>
+      </div>
+    </header>
+
+    <div class="progress-wrapper">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="keybar" id="keyBar"></div>
+
+    <main class="main-stage">
+      <!-- ЕКРАН 1: СТАРТ -->
+      <section class="screen active" id="startScreen">
+        <div class="element-tile"><small>7</small><b>Rx</b><span>Редокс</span></div>
+        <span class="hero-badge" id="subjectBadge">Хімія • 11 клас • Закріплення знань</span>
+        <h1 class="hero-title" id="mainTitle">Квест «Операція Редокс: Лабораторія електронного балансу»</h1>
+        <p class="hero-desc" id="mainDesc">Нічна зміна в інституті Редокс-7. Лабораторний блок зачинено: хтось залишив невдалий експеримент доктора Оксидана, і реагенти втратили баланс електронів. Разом із ШІ-асистентом ЕЛЕЮ розв\'яжіть 7 завдань, зберіть код дверей і виведіть усіх з лабораторії.</p>
+
+        <div class="mission-grid">
+          <div class="mission-card"><strong>🔢 7 перевірок = 7 цифр коду</strong><span>Правильна відповідь відкриває цифру коду дверей. Код складається з коефіцієнтів фінального рівняння.</span></div>
+          <div class="mission-card"><strong>🔋 4 одиниці аварійного живлення</strong><span>Кожна помилка виснажує заряд і погіршує стан лабораторії.</span></div>
+          <div class="mission-card"><strong>📓 Щоденник доктора Оксидана</strong><span>За правильні відповіді знаходите записи, які пояснюють, що сталося насправді.</span></div>
+        </div>
+
+        <div class="student-input-group">
+          <label for="studentNameInput">Посвідка чергового хіміка: ім'я та прізвище (необов'язково)</label>
+          <input type="text" id="studentNameInput" class="text-input" placeholder="Наприклад: Олена Коваленко" maxlength="40" />
+        </div>
+
+        <button class="btn btn-primary" id="startBtn">🚨 Прийняти виклик</button>
+      </section>
+
+      <!-- ЕКРАН: ВСТУП З ЕЛЕЮ -->
+      <section class="screen" id="introScreen">
+        <div class="intro-wrap">
+          <div class="elya-slot elya lg"></div>
+          <div class="bubble big"><div class="bubble-name">ЕЛЯ · Електронний Лабораторний Асистент</div><div class="bubble-text" id="introText"></div></div>
+        </div>
+        <div class="intro-foot"><div class="dots" id="introDots"></div><button class="btn btn-primary" id="introNext">Далі ➔</button></div>
+      </section>
+
+      <!-- ЕКРАН 2: ІГРОВЕ ЗАВДАННЯ -->
+      <section class="screen" id="gameScreen">
+        <div class="level-meta">
+          <span class="level-tag" id="levelTag">Рівень 1</span>
+          <span class="points-badge" id="taskPoints">Нагорода: +10 балів</span>
+        </div>
+
+        <div class="dialog">
+          <div class="elya-slot elya"></div>
+          <div class="bubble"><div class="bubble-name">ЕЛЯ · лабораторний асистент</div><div class="bubble-text" id="storyText"></div></div>
+        </div>
+        <h2 class="question-title" id="questionText"></h2>
+        <div class="formula-display" id="formulaBox" style="display: none;"></div>
+
+        <!-- Контейнер динамічної механіки завдання -->
+        <div id="interactiveArea"></div>
+
+        <!-- Зворотний зв'язок -->
+        <div class="feedback-box" id="feedbackBox">
+          <div class="feedback-title" id="feedbackTitle"></div>
+          <div class="feedback-text" id="feedbackText"></div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn btn-secondary" id="resetSelectionBtn" style="display: none;">↺ Очистити вибір</button>
+          <button class="btn btn-primary" id="checkBtn">Перевірити відповідь</button>
+          <button class="btn btn-primary" id="nextBtn" style="display: none;">Наступний етап ➔</button>
+        </div>
+      </section>
+
+      <!-- ЕКРАН 3: ФІНАЛ -->
+      <section class="screen" id="endScreen">
+        <div class="result-card">
+          <div class="elya-slot elya sm"></div>
+          <div class="trophy-badge" id="finalTrophy">🏆</div>
+          <div class="hero-badge" id="endStatusBadge">Місію завершено</div>
+          <h2 class="rank-title" id="finalRankTitle">Провідний інженер Редокс-лабораторії</h2>
+          <p class="hero-desc" id="finalStudentLine"></p>
+
+          <div class="stats-summary-grid">
+            <div class="summary-item">
+              <div class="summary-val" id="resCorrect">0 / 7</div>
+              <div class="summary-lbl">Правильних відповідей</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-val" id="resPercent">0%</div>
+              <div class="summary-lbl">Відсоток виконання</div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-val" id="resScore">0</div>
+              <div class="summary-lbl">Набрані бали</div>
+            </div>
+          </div>
+
+          <div class="summary-feedback" id="finalSummaryText"></div>
+
+          <button class="btn btn-primary" id="restartBtn">🔄 Спробувати ще раз</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /* =========================================================================
+       КОНФІГУРАЦІЯ УРОКУ ТА ЗАВДАННЯ ДЛЯ ВЧИТЕЛЯ
+       Вчитель може вільно змінювати назву, тему, бали, повідомлення та завдання.
+       ========================================================================= */
+    const QUEST_CONFIG = {
+      title: "Витік у лабораторії Редокс-7",
+      shortTitle: "Інститут Редокс-7",
+      subjectBadge: "Хімія • 11 клас • Окисно-відновні реакції",
+      maxLives: 4,
+      messages: {
+        correctPrefix: "✅ Точно! Баланс електронів підтверджено.",
+        wrongPrefix: "❌ Помилка в розрахунках. Аварійне живлення втратило 1 одиницю заряду.",
+        reactorDepletedBadge: "Заряд реактора вичерпано",
+        missionCompleteBadge: "Місію успішно завершено"
+      },
+      ranks: [
+        {
+          minPercent: 85,
+          trophy: "🏆",
+          title: "Майстер електронного балансу (Рівень: Експерт)",
+          summary: "Блискучий результат! Ви впевнено визначаєте ступені окиснення, розрізняєте типи окисно-відновних процесів та безпомилково добираєте коефіцієнти методом електронного балансу."
+        },
+        {
+          minPercent: 60,
+          trophy: "🥈",
+          title: "Дослідник-аналітик Редокс-систем (Рівень: Високий)",
+          summary: "Гідний результат! Більшість систем стабілізовано успішно. Зверніть увагу на пояснення до складних випадків внутрішньомолекулярного окиснення-відновлення та складання напівреакцій."
+        },
+        {
+          minPercent: 0,
+          trophy: "🔬",
+          title: "Стажер-лаборант квантової хімії (Рівень: Базовий)",
+          summary: "Перший експеримент проведено! Повторіть правила визначення ступенів окиснення в складних аніонах та алгоритм зрівнювання кількості відданих і прийнятих електронів, а потім спробуйте ще раз."
+        }
+      ]
+    };
+
+    /* =========================================================================
+       МАСИВ ЗАВДАНЬ З ПОСТУПОВИМ УСКЛАДНЕННЯМ (5 РІВНІВ, 5 РІЗНИХ МЕХАНІК)
+       Типи завдань:
+       - "single"   : вибір однієї правильної відповіді з 4 варіантів
+       - "classify" : розподіл частинок/процесів на 2 категорії
+       - "match"    : встановлення відповідності між рівнянням і типом ОВР
+       - "balance"  : введення числа електронів у напівреакціях та множників
+       - "coeffs"   : добір стехіометричних коефіцієнтів у рівнянні ОВР
+       ========================================================================= */
+    const QUEST_TASKS = [
+      // РІВЕНЬ 1: Діагностика ступенів окиснення
+      {
+        id: 1,
+        level: "Етап 1 • Шафа №4: сканування",
+        type: "single",
+        points: 10,
+        story: "Модуль 1 заблоковано: датчики фіксують аномальну валентну активність у кисневмісній солі калію.",
+        question: "Визначте ступінь окиснення атома Хрому у сполуці калій дихромат:",
+        formula: "K<sub>2</sub>Cr<sub>2</sub>O<sub>7</sub>",
+        options: [
+          { id: "a", text: "+3" },
+          { id: "b", text: "+6" },
+          { id: "c", text: "+7" },
+          { id: "d", text: "+4" }
+        ],
+        correctOption: "b",
+        explanation: "У нейтральній молекулі алгебраїчна сума ступенів окиснення дорівнює 0: 2·(+1) + 2·x + 7·(-2) = 0 ⇒ 2x = +12 ⇒ x = +6."
+      },
+
+      // РІВЕНЬ 1 (ускладнення): Ступінь окиснення у пероксиді / органічній сполуці
+      {
+        id: 2,
+        level: "Етап 2 • Склад добрив",
+        type: "single",
+        points: 10,
+        story: "Другий датчик перевіряє нестандартні сполуки Нітрогену. Будьте уважні до будови йона амонію.",
+        question: "У якій із наведених сполук Нітроген виявляє ступінь окиснення −3?",
+        options: [
+          { id: "a", text: "У катіоні амонію в складі NH₄NO₃" },
+          { id: "b", text: "У нітроген(IV) оксиді NO₂" },
+          { id: "c", text: "У нітритній кислоті HNO₂" },
+          { id: "d", text: "У нітроген(I) оксиді N₂O" }
+        ],
+        correctOption: "a",
+        explanation: "У йоні NH₄⁺ ступінь окиснення Нітрогену становить −3 (x + 4·(+1) = +1 ⇒ x = −3), тоді як у нітрат-йоні NO₃⁻ він дорівнює +5."
+      },
+
+      // РІВЕНЬ 2: Сортування процесів окиснення та відновлення
+      {
+        id: 3,
+        level: "Етап 3 • Панель електронних потоків",
+        type: "classify",
+        points: 15,
+        story: "Потоки електронів переплуталися! Розподіліть електронні переходи за відповідними процесами.",
+        question: "Натисніть на схему переходу, а потім — на відповідний блок («Окиснення» або «Відновлення»):",
+        buckets: [
+          { id: "ox", title: "⚡ Окиснення (віддача e⁻)" },
+          { id: "red", title: "🔋 Відновлення (приєднання e⁻)" }
+        ],
+        items: [
+          { id: "i1", label: "S⁻² → S⁰", bucket: "ox" },
+          { id: "i2", label: "Mn⁺⁷ → Mn⁺²", bucket: "red" },
+          { id: "i3", label: "Fe⁺² → Fe⁺³", bucket: "ox" },
+          { id: "i4", label: "Cl₂⁰ → 2Cl⁻", bucket: "red" }
+        ],
+        explanation: "Окиснення — це віддача електронів і підвищення ступеня окиснення (S⁻² → S⁰, Fe⁺² → Fe⁺³). Відновлення — приєднання електронів і зниження ступеня окиснення (Mn⁺⁷ → Mn⁺², Cl₂⁰ → 2Cl⁻)."
+      },
+
+      // РІВЕНЬ 3: Класифікація типів ОВР
+      {
+        id: 4,
+        level: "Етап 4 • Аварійні контури",
+        type: "match",
+        points: 15,
+        story: "Для стабілізації контурів необхідно правильно ідентифікувати тип кожної окисно-відновної реакції.",
+        question: "Встановіть відповідність між схемою реакції та типом окисно-відновного процесу:",
+        pairs: [
+          {
+            id: "p1",
+            left: "2KClO₃ → 2KCl + 3O₂↑",
+            right: "Внутрішньомолекулярна"
+          },
+          {
+            id: "p2",
+            left: "Cl₂ + 2KOH → KCl + KClO + H₂O",
+            right: "Диспропорціонування (самоокиснення-самовідновлення)"
+          },
+          {
+            id: "p3",
+            left: "Zn + H₂SO₄ → ZnSO₄ + H₂↑",
+            right: "Міжмолекулярна"
+          }
+        ],
+        distractors: [
+          "Конпропорціонування (зустрічна)"
+        ],
+        explanation: "У KClO₃ окисник (Cl⁺⁵) і відновник (O⁻²) містяться в одній речовині (внутрішньомолекулярна). Cl₂ одночасно і окиснюється до Cl⁺¹, і відновлюється до Cl⁻ (диспропорціонування). Між Zn і H₂SO₄ реагують різні речовини (міжмолекулярна)."
+      },
+
+      // РІВЕНЬ 4: Складання електронного балансу
+      {
+        id: 5,
+        level: "Етап 5 • Дверний замок і проводка",
+        type: "balance",
+        points: 20,
+        story: "Ви досягли головного обчислювального ядра. Розрахуйте кількість електронів та найменші цілі множники для реакції міді з концентрованою нітратною кислотою.",
+        question: "Заповніть пропуски в електронному балансі для реакції:",
+        formula: "Cu + HNO<sub>3(конц.)</sub> → Cu(NO<sub>3</sub>)<sub>2</sub> + NO<sub>2</sub>↑ + H<sub>2</sub>O",
+        fields: [
+          {
+            id: "e_lost",
+            prefix: "Cu⁰ − ",
+            suffix: " e⁻ → Cu⁺² (окиснення)",
+            correct: 2
+          },
+          {
+            id: "e_gain",
+            prefix: "N⁺⁵ + ",
+            suffix: " e⁻ → N⁺⁴ (відновлення)",
+            correct: 1
+          },
+          {
+            id: "mult_cu",
+            prefix: "Додатковий множник для Cu⁰:",
+            suffix: "",
+            correct: 1
+          },
+          {
+            id: "mult_n",
+            prefix: "Додатковий множник для N⁺⁵:",
+            suffix: "",
+            correct: 2
+          }
+        ],
+        explanation: "Мідь віддає 2 електрони (Cu⁰ − 2e⁻ → Cu⁺²), а Нітроген приєднує 1 електрон (N⁺⁵ + 1e⁻ → N⁺⁴). Найменше спільне кратне — 2, отже множник для Cu дорівнює 1, а для N⁺⁴ — 2."
+      },
+
+      // РІВЕНЬ 5: Добір коефіцієнтів у рівнянні ОВР (середня складність)
+      {
+        id: 6,
+        level: "Етап 6 • Щоденник Оксидана",
+        type: "coeffs",
+        points: 15,
+        story: "Використайте знайдені множники електронного балансу, щоб остаточно зрівняти попередню реакцію!",
+        question: "Розставте всі стехіометричні коефіцієнти (якщо коефіцієнт 1 — введіть 1):",
+        equationParts: [
+          { coeffId: "c1", formula: "Cu", correct: 1, separator: "+" },
+          { coeffId: "c2", formula: "HNO<sub>3</sub>", correct: 4, separator: "→" },
+          { coeffId: "c3", formula: "Cu(NO<sub>3</sub>)<sub>2</sub>", correct: 1, separator: "+" },
+          { coeffId: "c4", formula: "NO<sub>2</sub>", correct: 2, separator: "+" },
+          { coeffId: "c5", formula: "H<sub>2</sub>O", correct: 2, separator: "" }
+        ],
+        explanation: "Перед NO₂ ставимо 2 (з балансу), перед Cu та Cu(NO₃)₂ — 1. Враховуємо 2 атоми N у Cu(NO₃)₂ та 2 атоми N у 2NO₂: разом 4 молекули HNO₃ і 2 молекули H₂O. Рівняння: Cu + 4HNO₃ = Cu(NO₃)₂ + 2NO₂ + 2H₂O."
+      },
+
+      // РІВЕНЬ 5: Фінальний бос — перманганатометрія у кислому середовищі
+      {
+        id: 7,
+        level: "Етап 7 • Реактор: знебарвлення",
+        type: "coeffs",
+        points: 15,
+        story: "Останній бар'єр захисту! Знебарвлення розчину калій перманганату натрій сульфітом у сульфатнокислому середовищі.",
+        question: "Доберіть коефіцієнти для повного молекулярного рівняння (введіть 1, якщо коефіцієнт дорівнює одиниці):",
+        customEquation: [
+          { coeffId: "k1", formula: "KMnO<sub>4</sub>", correct: 2, separator: "+" },
+          { coeffId: "k2", formula: "Na<sub>2</sub>SO<sub>3</sub>", correct: 5, separator: "+" },
+          { coeffId: "k3", formula: "H<sub>2</sub>SO<sub>4</sub>", correct: 3, separator: "→" },
+          { coeffId: "k4", formula: "MnSO<sub>4</sub>", correct: 2, separator: "+" },
+          { coeffId: "k5", formula: "Na<sub>2</sub>SO<sub>4</sub>", correct: 5, separator: "+" },
+          { coeffId: "k6", formula: "K<sub>2</sub>SO<sub>4</sub>", correct: 1, separator: "+" },
+          { coeffId: "k7", formula: "H<sub>2</sub>O", correct: 3, separator: "" }
+        ],
+        explanation: "Баланс: Mn⁺⁷ + 5e⁻ → Mn⁺² (множник 2); S⁺⁴ − 2e⁻ → S⁺⁶ (множник 5). Переносимо коефіцієнти: 2KMnO₄ + 5Na₂SO₃ + 3H₂SO₄ = 2MnSO₄ + 5Na₂SO₄ + K₂SO₄ + 3H₂O."
+      }
+    ];
+
+    /* =========================================================================
+       ЗВУКОВИЙ РУШІЙ (WEB AUDIO API — БЕЗ ЗОВНІШНІХ ФАЙЛІВ)
+       ========================================================================= */
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, delay = 0, volume = 0.12) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+
+        gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(this.ctx.currentTime + delay);
+        osc.stop(this.ctx.currentTime + delay + duration);
+      }
+
+      click() {
+        this.playTone(520, "sine", 0.08, 0, 0.07);
+      }
+
+      correct() {
+        this.playTone(523.25, "triangle", 0.15, 0, 0.14);
+        this.playTone(659.25, "triangle", 0.15, 0.1, 0.14);
+        this.playTone(783.99, "triangle", 0.28, 0.2, 0.16);
+      }
+
+      wrong() {
+        this.playTone(240, "sawtooth", 0.18, 0, 0.12);
+        this.playTone(185, "sawtooth", 0.26, 0.14, 0.12);
+      }
+
+      victory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, "triangle", 0.25, idx * 0.12, 0.15);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /* =========================================================================
+       СЮЖЕТ: «ВИТІК У ЛАБОРАТОРІЇ РЕДОКС-7» (ВЧИТЕЛЬ МОЖЕ РЕДАГУВАТИ ТЕКСТИ)
+       ========================================================================= */
+    const CODE = [2, 5, 3, 2, 5, 1, 3]; // коефіцієнти фінального рівняння = код дверей
+    const INTRO = [
+      "Сигнал тривоги! Я ЕЛЯ, Електронний Лабораторний Асистент інституту Редокс-7. Нічна зміна, лабораторний блок зачинено, у нас аварія.",
+      "Хтось залишив незавершений експеримент доктора Оксидана. Реагенти втратили баланс електронів, і це може закінчитися витоком отруйних газів.",
+      "Двері відкриються за 7-значним кодом. Кожна правильна відповідь відкриває одну цифру, а кожна помилка виснажує аварійне живлення. Його вистачить на 4 помилки. Готові, колего?"
+    ];
+    const STORY = [
+      { line: "З шафи №4 тече оранжевий розчин: це калій дихромат. Визначте ступінь окиснення Хрому, щоб я знала, чи він токсичний.", ok: "Cr⁺⁶ сильно отруйний і є канцерогеном. Тепер ми знаємо, що працювати треба в масках!", bad: "Хром у цьому йоні має інший ступінь окиснення. Я вже ввімкнула витяжку, але рахуйте уважніше.", note: "Дихромат залишив у шафі №4. Сховати підпис на банці забув." },
+      { line: "Далі склад добрив. Тут є сіль, у якій Нітроген має два різні ступені окиснення. Знайдіть, де він −3.", ok: "У NH₄NO₃ є і N⁻³, і N⁺⁵, тому ця сіль потенційно вибухонебезпечна. Склад ізольовано!", bad: "У катіоні амонію Нітроген має інший ступінь, ніж ви обрали. Сіль нагрівається, ми ще маємо час.", note: "Перевірка добрив була запланована на п'ятницю. Я відклав." },
+      { line: "На панелі керування потоки електронів переплуталися. Розподіліть переходи між окисненням і відновленням.", ok: "Потоки розведено, панель знову керована. Продовжуємо!", bad: "Окиснення це віддача електронів, а не приєднання. Панель блимає, перевірте ще раз.", note: "Панель переналаштовував вручну. Потім забув повернути режим." },
+      { line: "Ввімкнулися три аварійні контури: кисневий балон, дезінфекція і акумулятор. Визначте тип кожної реакції.", ok: "Контури ідентифіковано. А ще я знайшла щоденник доктора Оксидана. Аварію спричинила не диверсія, а помилка.", bad: "Один із контурів ви класифікували неправильно. Тиск росте, перевірте тип реакції.", note: "Диверсій не було. Експеримент просто залишився без нагляду." },
+      { line: "Дверний замок і проводка вкрилися бурим газом: так мідь реагує з концентрованою нітратною кислотою. Складіть електронний баланс.", ok: "Баланс сходиться, газ вловлено витяжкою. Замок відповідає!", bad: "Кількість відданих і прийнятих електронів не збігається. Замок затримує сигнал.", note: "Мідні пластини залишив у кислоті. Хотів перевірити швидкість реакції." },
+      { line: "Оксидан не встиг зрівняти рівняння, воно в його щоденнику без коефіцієнтів. Допоможіть закінчити за нього.", ok: "Рівняння зрівняно. Ще одне, і ми вийдемо!", bad: "Порахуйте атоми Нітрогену в усіх частинах рівняння ще раз. Часу лишилось небагато.", note: "Я знав, що рівняння не зрівняне. Хотів повернутися вранці." },
+      { line: "Останнє: реактор залив фіолетовий розчин перманганату. Знебарвте його, і ви отримаєте останню цифру коду!", ok: "Розчин знебарвився, реактор стабільний. Код дверей зібрано!", bad: "Коефіцієнти не сходяться. Реактор ще фіолетовий, але я стримую його.", note: "Фіолетовий розчин треба було знебарвити сульфітом. Я так і планував." }
+    ];
+    const CONSEQ = [
+      "Аварійне освітлення блимає, витяжка працює гучніше.",
+      "Секцію B заблоковано, температура в приміщенні росте.",
+      "Лишилась остання лінія живлення, сигналізація не вимикається.",
+      "Аварійне живлення вичерпано."
+    ];
+    const ENDINGS = {
+      top: "Двері відчинилися. Лабораторію стабілізовано, а вранці директор знайшов на столі ваш електронний баланс. Доктор Оксидан обіцяє підписувати кожну банку.",
+      mid: "Вихід відкрито, але секцію B довелося законсервувати. Аварію ліквідовано, а мої логи допоможуть вам повторити матеріал.",
+      low: "Вихід відкрито за допомогою мене й аварійної бригади. Лабораторія пошкоджена, але ніхто не постраждав. Повторіть ОВР, і наступної ночі вийде краще.",
+      over: "Аварійне живлення вичерпано, вентиляцію перезапущено, а вас евакуювала бригада. Експеримент Оксидана доведеться розбирати вдруга. Спробуйте ще раз!"
+    };
+    const ELYA_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true"><line x1="60" y1="14" x2="60" y2="28" stroke="#22d3ee" stroke-width="3"/><circle class="ant-dot" cx="60" cy="11" r="5"/><rect class="ear" x="12" y="50" width="10" height="22" rx="4"/><rect class="ear" x="98" y="50" width="10" height="22" rx="4"/><path class="coat" d="M30 100 q30 -14 60 0 l8 20 h-76z"/><path d="M60 102 l-8 18 h16z" fill="#c7e9ef"/><rect class="tag" x="72" y="104" width="16" height="9" rx="2"/><text x="74" y="111">ЕЛЯ</text><rect class="head" x="22" y="28" width="76" height="62" rx="20"/><rect class="visor" x="32" y="42" width="56" height="32" rx="12"/><circle class="eye" cx="48" cy="58" r="6"/><circle class="eye" cx="72" cy="58" r="6"/><path class="mouth m-ok" d="M50 82 q10 8 20 0"/><path class="mouth m-bad" d="M50 86 q10 -8 20 0"/></svg>`;
+    let typeTimer = null, introIdx = 0;
+
+    function setMood(m) {
+      document.querySelectorAll(".elya").forEach(e => {
+        e.classList.remove("mood-happy", "mood-worry", "mood-talk");
+        if (m) e.classList.add("mood-" + m);
+      });
+    }
+    function typeInto(el, text, mood) {
+      clearInterval(typeTimer);
+      el.textContent = "";
+      let i = 0;
+      setMood("talk");
+      typeTimer = setInterval(() => {
+        el.textContent = text.slice(0, ++i);
+        if (i >= text.length) { clearInterval(typeTimer); setMood(mood === "talk" ? null : mood); }
+      }, 16);
+    }
+    function speak(text, mood) { typeInto(dom.storyText, text, mood || "talk"); }
+    function renderKeys() {
+      dom.keyBar.innerHTML = '<span class="key-label">КОД ДВЕРЕЙ</span>' + CODE.map((c, i) => {
+        const v = state.keys[i];
+        const cls = v === undefined ? "" : (v === "✕" ? " bad" : " ok");
+        return `<span class="key-slot${cls}">${v === undefined ? "•" : v}</span>`;
+      }).join("");
+    }
+    function alarm() {
+      const a = document.getElementById("app");
+      a.classList.remove("alarm"); void a.offsetWidth; a.classList.add("alarm");
+    }
+    function afterAnswer(ok) {
+      const i = state.currentIndex, b = STORY[i];
+      state.keys[i] = ok ? CODE[i] : "✕";
+      let extra;
+      if (ok) {
+        state.notes.push(b.note);
+        extra = `<div class="diary-note">📓 Запис із щоденника Оксидана: «${b.note}»</div>`;
+        speak(b.ok, "happy");
+      } else {
+        const lost = Math.min(QUEST_CONFIG.maxLives - state.lives, CONSEQ.length);
+        extra = `<div class="lab-status">⚠ Стан лабораторії: ${CONSEQ[lost - 1]}</div>`;
+        speak(b.bad, "worry");
+        alarm();
+      }
+      dom.feedbackText.insertAdjacentHTML("beforeend", extra);
+      renderKeys();
+    }
+    function showIntro() { sfx.click(); introIdx = 0; switchScreen(dom.introScreen); renderIntro(); }
+    function renderIntro() {
+      typeInto(dom.introText, INTRO[introIdx], "talk");
+      dom.introDots.innerHTML = INTRO.map((_, i) => `<i class="${i === introIdx ? "on" : ""}"></i>`).join("");
+      dom.introNext.textContent = introIdx === INTRO.length - 1 ? "🚪 До лабораторії" : "Далі ➔";
+    }
+    function introAdvance() {
+      sfx.click();
+      if (introIdx < INTRO.length - 1) { introIdx++; renderIntro(); } else startGame();
+    }
+
+    /* =========================================================================
+       СТАН ГРИ ТА ПОСИЛАННЯ НА DOM-ЕЛЕМЕНТИ
+       ========================================================================= */
+    const state = {
+      currentIndex: 0,
+      score: 0,
+      correctCount: 0,
+      lives: QUEST_CONFIG.maxLives,
+      studentName: "",
+      answered: false,
+      selectedOption: null,
+      selectedChipId: null,
+      placements: {}, // { itemId: bucketId }
+      keys: [],
+      notes: []
+    };
+
+    const dom = {
+      hudTitle: document.getElementById("hudTitle"),
+      hudStep: document.getElementById("hudStep"),
+      hudScore: document.getElementById("hudScore"),
+      hudLives: document.getElementById("hudLives"),
+      progressBar: document.getElementById("progressBar"),
+      soundToggle: document.getElementById("soundToggle"),
+      keyBar: document.getElementById("keyBar"),
+      introScreen: document.getElementById("introScreen"),
+      introText: document.getElementById("introText"),
+      introDots: document.getElementById("introDots"),
+      introNext: document.getElementById("introNext"),
+
+      startScreen: document.getElementById("startScreen"),
+      gameScreen: document.getElementById("gameScreen"),
+      endScreen: document.getElementById("endScreen"),
+
+      subjectBadge: document.getElementById("subjectBadge"),
+      mainTitle: document.getElementById("mainTitle"),
+      studentNameInput: document.getElementById("studentNameInput"),
+      startBtn: document.getElementById("startBtn"),
+
+      levelTag: document.getElementById("levelTag"),
+      taskPoints: document.getElementById("taskPoints"),
+      storyText: document.getElementById("storyText"),
+      questionText: document.getElementById("questionText"),
+      formulaBox: document.getElementById("formulaBox"),
+      interactiveArea: document.getElementById("interactiveArea"),
+      feedbackBox: document.getElementById("feedbackBox"),
+      feedbackTitle: document.getElementById("feedbackTitle"),
+      feedbackText: document.getElementById("feedbackText"),
+
+      resetSelectionBtn: document.getElementById("resetSelectionBtn"),
+      checkBtn: document.getElementById("checkBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+
+      finalTrophy: document.getElementById("finalTrophy"),
+      endStatusBadge: document.getElementById("endStatusBadge"),
+      finalRankTitle: document.getElementById("finalRankTitle"),
+      finalStudentLine: document.getElementById("finalStudentLine"),
+      resCorrect: document.getElementById("resCorrect"),
+      resPercent: document.getElementById("resPercent"),
+      resScore: document.getElementById("resScore"),
+      finalSummaryText: document.getElementById("finalSummaryText"),
+      restartBtn: document.getElementById("restartBtn")
+    };
+
+    /* =========================================================================
+       ІНІЦІАЛІЗАЦІЯ ТА КЕРУВАННЯ ЕКРАНАМИ
+       ========================================================================= */
+    function initApp() {
+      dom.hudTitle.textContent = QUEST_CONFIG.shortTitle;
+      dom.subjectBadge.textContent = QUEST_CONFIG.subjectBadge;
+      dom.mainTitle.textContent = `Квест «${QUEST_CONFIG.title}»`;
+      updateHUD(0);
+
+      dom.soundToggle.addEventListener("click", () => {
+        sfx.enabled = !sfx.enabled;
+        dom.soundToggle.textContent = sfx.enabled ? "🔊" : "🔇";
+        if (sfx.enabled) sfx.click();
+      });
+
+      document.querySelectorAll(".elya-slot").forEach(el => (el.innerHTML = ELYA_SVG));
+      dom.startBtn.addEventListener("click", showIntro);
+      dom.introNext.addEventListener("click", introAdvance);
+      dom.checkBtn.addEventListener("click", checkCurrentAnswer);
+      dom.nextBtn.addEventListener("click", goToNextTask);
+      dom.resetSelectionBtn.addEventListener("click", resetCurrentTaskUI);
+      dom.restartBtn.addEventListener("click", restartGame);
+    }
+
+    function switchScreen(screenEl) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      screenEl.classList.add("active");
+    }
+
+    function updateHUD(stepDisplay) {
+      const total = QUEST_TASKS.length;
+      dom.hudStep.textContent = `${stepDisplay} / ${total}`;
+      renderKeys();
+      dom.hudScore.textContent = state.score;
+
+      const percent = Math.round((stepDisplay / total) * 100);
+      dom.progressBar.style.width = `${percent}%`;
+
+      dom.hudLives.innerHTML = "";
+      for (let i = 0; i < QUEST_CONFIG.maxLives; i++) {
+        const span = document.createElement("span");
+        span.className = "life-icon" + (i >= state.lives ? " lost" : "");
+        span.textContent = "⚡";
+        dom.hudLives.appendChild(span);
+      }
+    }
+
+    function startGame() {
+      sfx.click();
+      state.studentName = dom.studentNameInput.value.trim();
+      state.currentIndex = 0;
+      state.score = 0;
+      state.correctCount = 0;
+      state.keys = [];
+      state.notes = [];
+      state.lives = QUEST_CONFIG.maxLives;
+      switchScreen(dom.gameScreen);
+      renderTask();
+    }
+
+    function restartGame() {
+      sfx.click();
+      state.currentIndex = 0;
+      state.score = 0;
+      state.correctCount = 0;
+      state.keys = [];
+      state.notes = [];
+      state.lives = QUEST_CONFIG.maxLives;
+      switchScreen(dom.gameScreen);
+      renderTask();
+    }
+
+    /* =========================================================================
+       РЕНДЕРИНГ ЗАВДАНЬ ЗАЛЕЖНО ВІД ТИПУ МЕХАНІКИ
+       ========================================================================= */
+    function renderTask() {
+      const task = QUEST_TASKS[state.currentIndex];
+      state.answered = false;
+      state.selectedOption = null;
+      state.selectedChipId = null;
+      state.placements = {};
+
+      updateHUD(state.currentIndex);
+
+      dom.levelTag.textContent = task.level;
+      dom.taskPoints.textContent = `Нагорода: +${task.points} балів`;
+      speak(STORY[state.currentIndex].line);
+      dom.questionText.textContent = `${state.currentIndex + 1}. ${task.question}`;
+
+      if (task.formula) {
+        dom.formulaBox.innerHTML = task.formula;
+        dom.formulaBox.style.display = "block";
+      } else {
+        dom.formulaBox.style.display = "none";
+      }
+
+      dom.feedbackBox.className = "feedback-box";
+      dom.feedbackBox.style.display = "none";
+      dom.checkBtn.style.display = "inline-flex";
+      dom.checkBtn.disabled = false;
+      dom.nextBtn.style.display = "none";
+      dom.resetSelectionBtn.style.display = "none";
+
+      dom.interactiveArea.innerHTML = "";
+
+      if (task.type === "single") {
+        renderSingleChoice(task);
+      } else if (task.type === "classify") {
+        renderClassify(task);
+      } else if (task.type === "match") {
+        renderMatching(task);
+      } else if (task.type === "balance") {
+        renderBalance(task);
+      } else if (task.type === "coeffs") {
+        renderCoeffs(task);
+      }
+    }
+
+    // 1. Вибір однієї правильної відповіді
+    function renderSingleChoice(task) {
+      const grid = document.createElement("div");
+      grid.className = "options-grid";
+      const letters = ["А", "Б", "В", "Г"];
+
+      task.options.forEach((opt, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.dataset.optId = opt.id;
+        btn.innerHTML = `
+          <span class="option-letter">${letters[index] || index + 1}</span>
+          <span>${opt.text}</span>
+        `;
+
+        btn.addEventListener("click", () => {
+          if (state.answered) return;
+          sfx.click();
+          state.selectedOption = opt.id;
+          grid.querySelectorAll(".option-btn").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+        });
+
+        grid.appendChild(btn);
+      });
+
+      dom.interactiveArea.appendChild(grid);
+    }
+
+    // 2. Класифікація на кошики (клік по картці -> клік по блоку)
+    function renderClassify(task) {
+      dom.resetSelectionBtn.style.display = "inline-flex";
+
+      const hint = document.createElement("p");
+      hint.style.fontSize = "0.9rem";
+      hint.style.color = "var(--text-muted)";
+      hint.style.marginBottom = "10px";
+      hint.textContent = "Підказка: оберіть елемент зі списку нижче та натисніть на потрібний контейнер.";
+      dom.interactiveArea.appendChild(hint);
+
+      const pool = document.createElement("div");
+      pool.className = "chip-pool";
+      pool.id = "classifyPool";
+
+      task.items.forEach(item => {
+        const chip = createChemChip(item);
+        pool.appendChild(chip);
+      });
+
+      dom.interactiveArea.appendChild(pool);
+
+      const bucketsWrap = document.createElement("div");
+      bucketsWrap.className = "buckets-wrapper";
+
+      task.buckets.forEach(bucket => {
+        const box = document.createElement("div");
+        box.className = "bucket-box";
+        box.dataset.bucketId = bucket.id;
+        box.innerHTML = `
+          <div class="bucket-header">
+            <span>${bucket.title}</span>
+            <span style="font-size:0.8rem;color:var(--text-muted)">Натисніть сюди</span>
+          </div>
+          <div class="bucket-items" id="bucket_${bucket.id}"></div>
+        `;
+
+        box.addEventListener("click", () => {
+          if (state.answered || !state.selectedChipId) return;
+          sfx.click();
+          state.placements[state.selectedChipId] = bucket.id;
+          const chipEl = document.querySelector(`.chem-chip[data-item-id="${state.selectedChipId}"]`);
+          const targetContainer = document.getElementById(`bucket_${bucket.id}`);
+          if (chipEl && targetContainer) {
+            chipEl.classList.remove("selected-chip");
+            targetContainer.appendChild(chipEl);
+          }
+          state.selectedChipId = null;
+          document.querySelectorAll(".bucket-box").forEach(b => b.classList.remove("active-target"));
+        });
+
+        bucketsWrap.appendChild(box);
+      });
+
+      dom.interactiveArea.appendChild(bucketsWrap);
+    }
+
+    function createChemChip(item) {
+      const chip = document.createElement("div");
+      chip.className = "chem-chip";
+      chip.dataset.itemId = item.id;
+      chip.textContent = item.label;
+
+      chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (state.answered) return;
+        sfx.click();
+
+        // Якщо вже в кошику і натиснули знову — повертаємо в пул
+        if (state.placements[item.id] && state.selectedChipId !== item.id) {
+          delete state.placements[item.id];
+          document.getElementById("classifyPool").appendChild(chip);
+        }
+
+        document.querySelectorAll(".chem-chip").forEach(c => c.classList.remove("selected-chip"));
+        state.selectedChipId = item.id;
+        chip.classList.add("selected-chip");
+        document.querySelectorAll(".bucket-box").forEach(b => b.classList.add("active-target"));
+      });
+
+      return chip;
+    }
+
+    // 3. Встановлення відповідності
+    function renderMatching(task) {
+      const allOptions = [
+        ...task.pairs.map(p => p.right),
+        ...(task.distractors || [])
+      ];
+      // Перемішуємо варіанти випадаючого списку
+      const shuffled = [...allOptions].sort(() => Math.random() - 0.5);
+
+      const wrap = document.createElement("div");
+      wrap.className = "matching-grid";
+
+      task.pairs.forEach(pair => {
+        const row = document.createElement("div");
+        row.className = "match-row";
+
+        const left = document.createElement("div");
+        left.className = "match-left";
+        left.textContent = pair.left;
+
+        const select = document.createElement("select");
+        select.className = "match-select";
+        select.dataset.pairId = pair.id;
+
+        const defaultOpt = document.createElement("option");
+        defaultOpt.value = "";
+        defaultOpt.textContent = "— Оберіть тип реакції —";
+        select.appendChild(defaultOpt);
+
+        shuffled.forEach(optText => {
+          const opt = document.createElement("option");
+          opt.value = optText;
+          opt.textContent = optText;
+          select.appendChild(opt);
+        });
+
+        select.addEventListener("change", () => sfx.click());
+
+        row.appendChild(left);
+        row.appendChild(select);
+        wrap.appendChild(row);
+      });
+
+      dom.interactiveArea.appendChild(wrap);
+    }
+
+    // 4. Електронний баланс (числовий ввід)
+    function renderBalance(task) {
+      const panel = document.createElement("div");
+      panel.className = "balance-panel";
+
+      task.fields.forEach(field => {
+        const row = document.createElement("div");
+        row.className = "half-reaction-row";
+
+        const prefix = document.createElement("span");
+        prefix.textContent = field.prefix;
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1";
+        input.max = "20";
+        input.className = "num-input";
+        input.dataset.fieldId = field.id;
+        input.placeholder = "?";
+
+        const suffix = document.createElement("span");
+        suffix.textContent = field.suffix;
+
+        row.appendChild(prefix);
+        row.appendChild(input);
+        row.appendChild(suffix);
+        panel.appendChild(row);
+      });
+
+      dom.interactiveArea.appendChild(panel);
+    }
+
+    // 5. Добір стехіометричних коефіцієнтів
+    function renderCoeffs(task) {
+      const parts = task.customEquation || task.equationParts;
+      const builder = document.createElement("div");
+      builder.className = "equation-builder";
+
+      parts.forEach(part => {
+        if (part.skip) return;
+
+        const group = document.createElement("div");
+        group.className = "coeff-group";
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1";
+        input.max = "30";
+        input.className = "coeff-input";
+        input.dataset.coeffId = part.coeffId;
+        input.placeholder = "1";
+        input.ariaLabel = `Коефіцієнт перед ${part.formula.replace(/<[^>]*>/g, "")}`;
+
+        const label = document.createElement("span");
+        label.innerHTML = part.formula;
+
+        group.appendChild(input);
+        group.appendChild(label);
+        builder.appendChild(group);
+
+        if (part.separator) {
+          const sep = document.createElement("span");
+          sep.textContent = part.separator;
+          sep.style.color = "var(--accent-primary)";
+          sep.style.padding = "0 4px";
+          builder.appendChild(sep);
+        }
+      });
+
+      dom.interactiveArea.appendChild(builder);
+    }
+
+    function resetCurrentTaskUI() {
+      sfx.click();
+      renderTask();
+    }
+
+    /* =========================================================================
+       ПЕРЕВІРКА ВІДПОВІДІ ТА МИТТЄВИЙ ЗВОРОТНИЙ ЗВ'ЯЗОК
+       ========================================================================= */
+    function checkCurrentAnswer() {
+      if (state.answered) return;
+      const task = QUEST_TASKS[state.currentIndex];
+
+      let isValidInput = true;
+      let isCorrect = false;
+      let correctAnswerText = "";
+
+      if (task.type === "single") {
+        if (!state.selectedOption) {
+          showIncompleteWarning("Оберіть один із запропонованих варіантів відповіді.");
+          return;
+        }
+        isCorrect = state.selectedOption === task.correctOption;
+        const rightObj = task.options.find(o => o.id === task.correctOption);
+        correctAnswerText = rightObj ? rightObj.text : "";
+
+        document.querySelectorAll(".option-btn").forEach(btn => {
+          btn.disabled = true;
+          const id = btn.dataset.optId;
+          if (id === task.correctOption) btn.classList.add("correct");
+          else if (id === state.selectedOption && !isCorrect) btn.classList.add("wrong");
+        });
+      }
+
+      else if (task.type === "classify") {
+        if (Object.keys(state.placements).length < task.items.length) {
+          showIncompleteWarning(`Розподіліть усі ${task.items.length} схем(и) переходів між двома контейнерами.`);
+          return;
+        }
+        isCorrect = task.items.every(item => state.placements[item.id] === item.bucket);
+        const oxList = task.items.filter(i => i.bucket === "ox").map(i => i.label).join(", ");
+        const redList = task.items.filter(i => i.bucket === "red").map(i => i.label).join(", ");
+        correctAnswerText = `Окиснення: ${oxList} | Відновлення: ${redList}`;
+        dom.resetSelectionBtn.style.display = "none";
+      }
+
+      else if (task.type === "match") {
+        const selects = Array.from(document.querySelectorAll(".match-select"));
+        if (selects.some(s => !s.value)) {
+          showIncompleteWarning(`Оберіть тип реакції для кожного з ${task.pairs.length} рівнянь.`);
+          return;
+        }
+        isCorrect = task.pairs.every(pair => {
+          const sel = selects.find(s => s.dataset.pairId === pair.id);
+          return sel && sel.value === pair.right;
+        });
+        selects.forEach(s => (s.disabled = true));
+        correctAnswerText = task.pairs.map(p => `${p.left} → ${p.right}`).join("; ");
+      }
+
+      else if (task.type === "balance") {
+        const inputs = Array.from(document.querySelectorAll(".num-input"));
+        if (inputs.some(inp => inp.value.trim() === "")) {
+          showIncompleteWarning("Заповніть усі числові поля електронного балансу.");
+          return;
+        }
+        isCorrect = task.fields.every(field => {
+          const inp = inputs.find(i => i.dataset.fieldId === field.id);
+          return inp && Number(inp.value) === field.correct;
+        });
+        inputs.forEach(inp => (inp.disabled = true));
+        correctAnswerText = task.fields.map(f => `${f.prefix} [${f.correct}] ${f.suffix}`).join(" | ");
+      }
+
+      else if (task.type === "coeffs") {
+        const parts = (task.customEquation || task.equationParts).filter(p => !p.skip);
+        const inputs = Array.from(document.querySelectorAll(".coeff-input"));
+        if (inputs.some(inp => inp.value.trim() === "")) {
+          showIncompleteWarning("Введіть усі коефіцієнти (якщо коефіцієнт дорівнює 1 — впишіть 1).");
+          return;
+        }
+        isCorrect = parts.every(part => {
+          const inp = inputs.find(i => i.dataset.coeffId === part.coeffId);
+          return inp && Number(inp.value) === part.correct;
+        });
+        inputs.forEach(inp => (inp.disabled = true));
+        correctAnswerText = parts.map(p => `${p.correct}${p.formula.replace(/<[^>]*>/g, "")} ${p.separator}`).join(" ").trim();
+      }
+
+      if (!isValidInput) return;
+
+      state.answered = true;
+      dom.checkBtn.style.display = "none";
+
+      if (isCorrect) {
+        sfx.correct();
+        state.score += task.points;
+        state.correctCount += 1;
+        dom.feedbackBox.className = "feedback-box success show";
+        dom.feedbackBox.style.display = "block";
+        dom.feedbackTitle.textContent = `${QUEST_CONFIG.messages.correctPrefix} (+${task.points} балів)`;
+        dom.feedbackText.innerHTML = `<strong>Пояснення:</strong> ${task.explanation}`;
+      } else {
+        sfx.wrong();
+        state.lives = Math.max(0, state.lives - 1);
+        dom.feedbackBox.className = "feedback-box error show";
+        dom.feedbackBox.style.display = "block";
+        dom.feedbackTitle.textContent = QUEST_CONFIG.messages.wrongPrefix;
+        dom.feedbackText.innerHTML = `
+          <div style="margin-bottom:6px;"><strong>Правильна відповідь:</strong> ${correctAnswerText}</div>
+          <div><strong>Розбір:</strong> ${task.explanation}</div>
+        `;
+      }
+
+      updateHUD(state.currentIndex + 1);
+      afterAnswer(isCorrect);
+
+      dom.nextBtn.style.display = "inline-flex";
+      if (state.lives === 0 || state.currentIndex === QUEST_TASKS.length - 1) {
+        dom.nextBtn.textContent = "Завершити квест 🏆";
+      } else {
+        dom.nextBtn.textContent = "Наступний етап ➔";
+      }
+    }
+
+    function showIncompleteWarning(msg) {
+      sfx.wrong();
+      dom.interactiveArea.classList.remove("shake");
+      void dom.interactiveArea.offsetWidth;
+      dom.interactiveArea.classList.add("shake");
+
+      dom.feedbackBox.className = "feedback-box error show";
+      dom.feedbackBox.style.display = "block";
+      dom.feedbackTitle.textContent = "⚠️ Завдання виконано не повністю";
+      dom.feedbackText.textContent = msg;
+    }
+
+    function goToNextTask() {
+      sfx.click();
+      if (state.lives === 0 || state.currentIndex >= QUEST_TASKS.length - 1) {
+        showFinalResults();
+      } else {
+        state.currentIndex += 1;
+        renderTask();
+      }
+    }
+
+    /* =========================================================================
+       ФІНАЛЬНИЙ ЕКРАН ТА ПІДСУМОК
+       ========================================================================= */
+    function showFinalResults() {
+      sfx.victory();
+      switchScreen(dom.endScreen);
+
+      const totalTasks = QUEST_TASKS.length;
+      const percent = Math.round((state.correctCount / totalTasks) * 100);
+
+      dom.resCorrect.textContent = `${state.correctCount} / ${totalTasks}`;
+      dom.resPercent.textContent = `${percent}%`;
+      dom.resScore.textContent = state.score;
+
+      dom.endStatusBadge.textContent = state.lives === 0
+        ? QUEST_CONFIG.messages.reactorDepletedBadge
+        : QUEST_CONFIG.messages.missionCompleteBadge;
+
+      const rankObj = QUEST_CONFIG.ranks.find(r => percent >= r.minPercent) || QUEST_CONFIG.ranks[QUEST_CONFIG.ranks.length - 1];
+      dom.finalTrophy.textContent = rankObj.trophy;
+      dom.finalRankTitle.textContent = rankObj.title;
+      dom.finalSummaryText.textContent = rankObj.summary;
+
+      const over = state.lives === 0;
+      const ending = over ? ENDINGS.over : (percent >= 85 ? ENDINGS.top : percent >= 60 ? ENDINGS.mid : ENDINGS.low);
+      if (over) { dom.finalTrophy.textContent = "🚨"; dom.finalRankTitle.textContent = "Евакуація: аварійне відключення"; }
+      const codeStr = CODE.map((c, i) => (state.keys[i] === undefined || state.keys[i] === "✕") ? "?" : state.keys[i]).join(" ");
+      dom.finalSummaryText.innerHTML = `<p><strong>ЕЛЯ:</strong> ${ending}</p><p class="code-line">Код дверей: ${codeStr}</p>`
+        + (state.notes.length ? `<div class="notes-list"><strong>📓 Щоденник доктора Оксидана:</strong><ul>${state.notes.map(n => `<li>${n}</li>`).join("")}</ul></div>` : "")
+        + `<p>${rankObj.summary}</p>`;
+      setMood(over ? "worry" : "happy");
+
+      if (state.studentName) {
+        dom.finalStudentLine.textContent = `Учасник експедиції: ${state.studentName}`;
+      } else {
+        dom.finalStudentLine.textContent = "Індивідуальне проходження квесту з хімії (11 клас)";
+      }
+    }
+
+    // Запуск застосунку після завантаження DOM
+    initApp();
+  </script>
+</body>
+</html>
